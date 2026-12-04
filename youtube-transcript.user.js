@@ -1,11 +1,15 @@
 // ==UserScript==
 // @name         YouTube Transcript Grabber
 // @namespace    ollie-tools
-// @version      1.0.0
+// @version      1.1.0
 // @description  Pull the full transcript off any YouTube watch page and save it as TXT, SRT, JSON or Markdown. No API key, no server, no external service.
 // @author       ollie
 // @match        https://www.youtube.com/watch*
+// @match        https://www.youtube.com/shorts/*
+// @match        https://www.youtube.com/live/*
 // @match        https://m.youtube.com/watch*
+// @match        https://m.youtube.com/shorts/*
+// @match        https://m.youtube.com/live/*
 // @run-at       document-idle
 // @grant        none
 // ==/UserScript==
@@ -62,7 +66,10 @@
 
   function videoId() {
     try {
-      return new URLSearchParams(location.search).get("v") || "";
+      var fromQuery = new URLSearchParams(location.search).get("v");
+      if (fromQuery) return fromQuery;
+      var fromPath = /^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{6,})/.exec(location.pathname);
+      return fromPath ? fromPath[1] : "";
     } catch (e) {
       var m = /[?&]v=([^&]+)/.exec(location.search);
       return m ? m[1] : "";
@@ -327,6 +334,18 @@
     wrap.appendChild(status);
     wrap.appendChild(run);
     wrap.appendChild(formats);
+
+    var copy = document.createElement("button");
+    copy.id = "ytg-copy";
+    copy.textContent = "Copy transcript";
+    copy.style.cssText = [
+      "display:none", "width:100%", "margin-top:8px", "padding:6px",
+      "border:1px solid #303030", "border-radius:6px",
+      "background:#1f1f1f", "color:#f1f1f1", "cursor:pointer"
+    ].join(";");
+    copy.addEventListener("click", copyAll);
+    wrap.appendChild(copy);
+
     document.body.appendChild(wrap);
 
     run.addEventListener("click", runExtraction);
@@ -338,13 +357,41 @@
     });
   }
 
-  function save(fmt) {
+  // Clipboard without a userscript grant: navigator.clipboard on a secure page,
+  // with the textarea trick for the cases where the async API refuses focus.
+  function copyAll() {
     var cues = state.cues;
     if (!cues.length) {
       setStatus("Nothing extracted yet.");
       return;
     }
-    var base = safeFileName(state.title);
+    var text = cues.map(function (c) { return "[" + c.stamp + "] " + c.text; }).join("\n");
+    function done() { setStatus("Copied " + cues.length + " lines to the clipboard."); }
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.style.cssText = "position:fixed;left:-9999px;top:0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) done();
+      else setStatus("The browser refused the clipboard. Use a format button instead.");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function save(fmt) {
+    var cues = state.cues;
+    if (!cues.length) {
+      setStatus("Nothing extracted yet.");
+      return;
+    }    var base = safeFileName(state.title);
     if (state.videoId) base += " [" + state.videoId + "]";
 
     if (fmt === "txt") download(base + ".txt", "text/plain", buildTxt(cues));
@@ -387,6 +434,8 @@
       var span = cues[cues.length - 1].stamp;
       setStatus(cues.length + " lines, up to " + span + ".");
       if (formats) formats.style.display = "grid";
+      var copy = document.getElementById("ytg-copy");
+      if (copy) copy.style.display = "block";
       return cues;
     } catch (err) {
       setStatus("Failed: " + (err && err.message ? err.message : String(err)));
@@ -403,7 +452,7 @@
   };
 
   function boot() {
-    if (!/^\/watch/.test(location.pathname)) return;
+    if (!/^\/(watch|shorts|live)/.test(location.pathname)) return;
     buildPanel();
     state.cues = [];
     state.title = "";

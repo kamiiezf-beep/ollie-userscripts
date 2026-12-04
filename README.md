@@ -5,7 +5,7 @@ key. Paste the file into the extension and reload the site.
 
 | File | Site | What it does |
 | --- | --- | --- |
-| `youtube-transcript.user.js` | `youtube.com/watch`, `m.youtube.com/watch` | Reads the transcript panel YouTube already renders and saves every cue as TXT, SRT, JSON or Markdown. |
+| `youtube-transcript.user.js` | `youtube.com` watch, shorts and live pages | Reads the transcript panel YouTube already renders and saves every cue as TXT, SRT, JSON or Markdown, or copies it. |
 | `instagram-media-grabber.user.js` | `instagram.com` posts, reels, stories, highlights | Collects the photos and videos from what you actually browse, then writes the files. |
 
 ## Why the naive versions stopped working
@@ -38,9 +38,12 @@ Or drag the `.user.js` file onto a browser window with the extension installed.
 A small **Transcript** panel sits bottom-right on every watch page.
 
 - **Grab transcript** opens and scrolls the panel, then enables the four format
-  buttons: `TXT`, `SRT`, `JSON`, `MD`.
+  buttons: `TXT`, `SRT`, `JSON`, `MD`, plus **Copy transcript**.
 - TXT carries a `Source: <url>` header. Markdown links every line back to its
-  timestamp.
+  timestamp. Copy puts `[mm:ss] text` lines on the clipboard, with a
+  `execCommand` fallback for the cases where the async clipboard API refuses.
+- Works on `/watch`, `/shorts/<id>` and `/live/<id>`; the id is read from the
+  query string first and the path second.
 - The file is named after the video title.
 
 Limits: 20,000 cues per video. If YouTube changes the `transcript-segment-view-model`
