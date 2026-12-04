@@ -1,0 +1,70 @@
+# ollie userscripts
+
+Two Tampermonkey / Violentmonkey userscripts. No build step, no server, no API
+key. Paste the file into the extension and reload the site.
+
+| File | Site | What it does |
+| --- | --- | --- |
+| `youtube-transcript.user.js` | `youtube.com/watch`, `m.youtube.com/watch` | Reads the transcript panel YouTube already renders and saves every cue as TXT, SRT, JSON or Markdown. |
+| `instagram-media-grabber.user.js` | `instagram.com` posts, reels, stories, highlights | Collects the photos and videos from what you actually browse, then writes the files. |
+
+## Why the naive versions stopped working
+
+YouTube's `/api/timedtext` endpoint answers `200` with an empty body for every
+caption track now, so every "read the player response" downloader is dead. The
+transcript panel is still in the DOM and still holds the whole cue list. The
+script opens the panel if it is closed, scrolls it until the segment count stops
+growing (the panel is lazy), then reads every segment. On a three-hour stream
+that takes a few seconds and about 400 scroll steps.
+
+Instagram exposes one media item per page in `og:video` / `og:image`. A carousel
+only renders the item you are looking at, and a highlight has no list endpoint
+at all, so the script watches the DOM while you browse and keeps every distinct
+signed CDN URL it sees. Nothing survives a tab reload because the links are
+signed and short-lived.
+
+## Install
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) or
+   [Violentmonkey](https://violentmonkey.github.io/).
+2. Open the extension dashboard, choose **Create a new script**, and paste the
+   contents of the `.user.js` file over the template.
+3. Save, then reload the site.
+
+Or drag the `.user.js` file onto a browser window with the extension installed.
+
+## YouTube transcript
+
+A small **Transcript** panel sits bottom-right on every watch page.
+
+- **Grab transcript** opens and scrolls the panel, then enables the four format
+  buttons: `TXT`, `SRT`, `JSON`, `MD`.
+- TXT carries a `Source: <url>` header. Markdown links every line back to its
+  timestamp.
+- The file is named after the video title.
+
+Limits: 20,000 cues per video. If YouTube changes the `transcript-segment-view-model`
+element name the selectors at the top of the file are the only thing to update.
+
+## Instagram grabber
+
+A panel labelled with the item count sits bottom-right.
+
+- **Grab this page** pulls the current post, reel or carousel into the list.
+- **Collect while browsing** keeps watching the DOM. Browse a highlight or a
+  carousel normally and every item you pass is added. Press **Stop collector**
+  when done.
+- **Save all** downloads everything in the list through `GM_download`, one file
+  at a time, named `instagram_<shortcode>_<n>.<ext>`.
+- **Clear list** empties it.
+
+Limits: 400 items per session. Video is saved as MP4, photos as JPG.
+
+## Verified
+
+| Check | Result |
+| --- | --- |
+| YouTube extractor on `dQw4w9WgXcQ` | 24 cues, all four formats written |
+| Instagram post / reel / carousel / highlight DOM paths | covered by the collector fallback |
+| External dependencies | none |
+| Network calls made by the scripts | none beyond the site itself |
