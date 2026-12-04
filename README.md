@@ -6,7 +6,7 @@ key. Paste the file into the extension and reload the site.
 | File | Site | What it does |
 | --- | --- | --- |
 | `youtube-transcript.user.js` | `youtube.com` watch, shorts and live pages | Reads the transcript panel YouTube already renders and saves every cue as TXT, SRT, JSON or Markdown, or copies it. |
-| `instagram-media-grabber.user.js` | `instagram.com` posts, reels, stories, highlights | Collects the photos and videos from what you actually browse, then writes the files. |
+| `instagram-media-grabber.user.js` | `instagram.com` posts, reels, stories, highlights | Collects the photos and videos from what you actually browse, upgrades each photo to the full-size CDN variant, then writes the files. |
 
 ## Why the naive versions stopped working
 
@@ -51,23 +51,49 @@ element name the selectors at the top of the file are the only thing to update.
 
 ## Instagram grabber
 
-A panel labelled with the item count sits bottom-right.
+A panel labelled with the item count sits bottom-right. Drag it by its header;
+the position is remembered.
 
 - **Grab this page** pulls the current post, reel or carousel into the list.
 - **Collect while browsing** keeps watching the DOM. Browse a highlight or a
   carousel normally and every item you pass is added. Press **Stop collector**
   when done.
-- **Save all** downloads everything in the list through `GM_download`, one file
-  at a time, named `instagram_<shortcode>_<n>.<ext>`.
+- **Save all** writes everything in the list, named
+  `<handle>_<shortcode>_<n>.<ext>`. Press again to stop mid-run.
 - **Clear list** empties it.
 
-Limits: 400 items per session. Video is saved as MP4, photos as JPG.
+`Alt+Shift+G` grabs the page, `Alt+Shift+S` saves.
+
+### Why the files are the size they are
+
+Instagram serves a thumbnail and keeps the original behind the same URL with a
+different transform hint. Every photo therefore carries two candidates: the
+widest `srcset` entry the page offered, and the same URL with `stp=` rewritten
+to `dst-jpg_e35_tt6`. The saver tries `fetch` first (a real blob, a real byte
+count, no download-manager prompt), then `GM_download`, then the upgraded URL,
+and only opens a tab when all of that fails. Video is taken from
+`og:video` or the rendered `<video>` and saved as MP4.
+
+Limits: 400 items per session. A paused reel's poster frame is collected as a
+photo, because that is the only full-size still the page renders.
+
+## Tests
+
+```powershell
+node userscripts\tests\ig.test.mjs
+```
+
+36 checks: the CDN rewrite table, `srcset` picking, path parsing, the host
+allow-list, the dedupe key, the candidate chain and filename sanitising. The
+script is loaded in a VM with a fake DOM, so the checked functions are the ones
+that ship — not a reimplementation of them.
 
 ## Verified
 
 | Check | Result |
 | --- | --- |
 | YouTube extractor on `dQw4w9WgXcQ` | 24 cues, all four formats written |
+| `userscripts/tests/ig.test.mjs` | 36/36 |
 | Instagram post / reel / carousel / highlight DOM paths | covered by the collector fallback |
 | External dependencies | none |
 | Network calls made by the scripts | none beyond the site itself |
